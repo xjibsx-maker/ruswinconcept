@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RusWin OS 12 - Liquid Glass</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "lucide-react": "https://esm.sh/lucide-react@0.292.0"
+        }
+    }
+    </script>
+    
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; background-color: #000; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.3); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.5); }
+
+        .liquid-glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 100%);
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-top-color: rgba(255, 255, 255, 0.8);
+            border-left-color: rgba(255, 255, 255, 0.8);
+            box-shadow:
+                0 30px 60px -15px rgba(0, 0, 0, 0.3),
+                inset 0 4px 15px rgba(255, 255, 255, 0.6),
+                inset 0 -4px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .dark .liquid-glass {
+            background: linear-gradient(135deg, rgba(30, 40, 60, 0.7) 0%, rgba(10, 15, 30, 0.4) 100%);
+            border-color: rgba(255, 255, 255, 0.15);
+            border-top-color: rgba(255, 255, 255, 0.4);
+            border-left-color: rgba(255, 255, 255, 0.4);
+            box-shadow: 
+                0 30px 60px -15px rgba(0, 0, 0, 0.6), 
+                inset 0 4px 15px rgba(255, 255, 255, 0.2), 
+                inset 0 -4px 10px rgba(0, 0, 0, 0.4);
+        }
+
+        .animated-bg {
+            background: linear-gradient(-45deg, #0ea5e9, #3b82f6, #8b5cf6, #ec4899);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        .animate-slide-up { animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useRef } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { 
+          LayoutGrid, Search, Sparkles, Folder, Globe, Settings, 
+          X, Minus, Maximize2, Power, User, FileText, Trash2, 
+          Monitor, Wifi, BatteryMedium, Volume2, ChevronUp,
+          FilePlus, FolderPlus, AppWindow, Palette, Download, Eraser, PenTool, Wand2, SplitSquareHorizontal,
+          ShoppingBag, Calculator, CloudSun, TerminalSquare, Tablet, Save, RefreshCw, Pin, PinOff,
+          Sun, Moon, Bell, Music, Gamepad2, Play, Pause, SkipForward, SkipBack, Image as ImageIcon
+        } from 'lucide-react';
+
+        const RusWinLogo = ({ className, size = 24 }) => (
+          <svg width={size} height={size} viewBox="0 0 250 250" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="100" height="100" rx="24" fill="#00ff88"/>
+            <rect x="110" y="0" width="140" height="140" rx="32" fill="#2B00FF"/>
+            <rect x="0" y="110" width="100" height="90" rx="24" fill="#FF0033"/>
+            <rect x="110" y="150" width="140" height="100" rx="32" fill="#55FF00"/>
+            <rect x="15" y="210" width="70" height="40" rx="20" fill="#ccff00"/>
+          </svg>
+        );
+
+        const APPS = {
+          explorer: { id: 'explorer', titleKey: 'app_explorer', icon: Folder, color: 'text-yellow-500' },
+          browser: { id: 'browser', titleKey: 'app_browser', icon: Globe, color: 'text-blue-500' },
+          notepad: { id: 'notepad', titleKey: 'app_notepad', icon: FileText, color: 'text-blue-400' },
+          paint: { id: 'paint', titleKey: 'app_paint', icon: Palette, color: 'text-pink-500' },
+          store: { id: 'store', titleKey: 'app_store', icon: ShoppingBag, color: 'text-green-500' },
+          settings: { id: 'settings', titleKey: 'app_settings', icon: Settings, color: 'text-gray-600' },
+          copilot: { id: 'copilot', titleKey: 'app_copilot', icon: Sparkles, color: 'text-purple-500' },
+        };
+
+        const STORE_APPS = [
+          { id: 'calculator', titleKey: 'app_calc', icon: Calculator, color: 'text-gray-500', developer: 'RusWin Corp', categoryKey: 'cat_tools' },
+          { id: 'weather', titleKey: 'app_weather', icon: CloudSun, color: 'text-blue-400', developer: 'MeteoRus', categoryKey: 'cat_widgets' },
+          { id: 'terminal', titleKey: 'app_terminal', icon: TerminalSquare, color: 'text-green-500', developer: 'System', categoryKey: 'cat_utils' },
+          { id: 'music', titleKey: 'app_music', icon: Music, color: 'text-purple-400', developer: 'RusWin Corp', categoryKey: 'cat_media' },
+          { id: 'snake', titleKey: 'app_snake', icon: Gamepad2, color: 'text-green-500', developer: 'RusGames', categoryKey: 'cat_games' }
+        ];
+
+        const TRANSLATIONS = {
+          ru: {
+            app_explorer: 'Проводник', app_browser: 'RusБраузер', app_notepad: 'Блокнот',
+            app_paint: 'RusPaint', app_store: 'Магазин', app_settings: 'Настройки', app_copilot: 'Рус ИИ',
+            app_calc: 'Калькулятор', app_weather: 'Погода', app_terminal: 'Терминал', app_music: 'RusMusic', app_snake: 'Змейка',
+            cat_tools: 'Инструменты', cat_widgets: 'Виджеты', cat_utils: 'Утилиты', cat_media: 'Медиа', cat_games: 'Игры',
+            desktop: 'Рабочий стол', documents: 'Документы', downloads: 'Загрузки', trash: 'Корзина',
+            createFolder: 'Создать папку', createFile: 'Текстовый файл', emptyTrash: 'Очистить корзину',
+            sysLang: 'Язык системы', personalization: 'Персонализация', uploadImg: 'Загрузить свои обои',
+            resetDef: 'Сбросить по умолчанию', sysReset: 'Сброс системы', cancel: 'Отмена',
+            confirmReset: 'Внимание! Это удалит все ваши файлы, настройки и вернет систему к заводскому состоянию. Вы уверены?',
+            yesReset: 'Да, стереть всё', noReset: 'Отмена', searchApp: 'Поиск приложений, файлов и ответов...',
+            pinned: 'Закрепленные', allApps: 'Все приложения >', recommended: 'Рекомендуемые', more: 'Больше >',
+            install: 'Установить', open: 'Открыть', emptyFolder: 'Эта папка пуста'
+          },
+          en: {
+            app_explorer: 'Explorer', app_browser: 'Browser', app_notepad: 'Notepad',
+            app_paint: 'Paint', app_store: 'Store', app_settings: 'Settings', app_copilot: 'AI Copilot',
+            app_calc: 'Calculator', app_weather: 'Weather', app_terminal: 'Terminal', app_music: 'Music', app_snake: 'Snake',
+            cat_tools: 'Tools', cat_widgets: 'Widgets', cat_utils: 'Utilities', cat_media: 'Media', cat_games: 'Games',
+            desktop: 'Desktop', documents: 'Documents', downloads: 'Downloads', trash: 'Recycle Bin',
+            createFolder: 'New Folder', createFile: 'Text File', emptyTrash: 'Empty Trash',
+            sysLang: 'System Language', personalization: 'Personalization', uploadImg: 'Upload Wallpaper',
+            resetDef: 'Reset to Default', sysReset: 'System Reset', cancel: 'Cancel',
+            confirmReset: 'Warning! This will delete all your files, settings, and factory reset the system. Are you sure?',
+            yesReset: 'Yes, erase everything', noReset: 'Cancel', searchApp: 'Search apps, files, and answers...',
+            pinned: 'Pinned', allApps: 'All Apps >', recommended: 'Recommended', more: 'More >',
+            install: 'Install', open: 'Open', emptyFolder: 'This folder is empty'
+          }
+        };
+
+        function useDraggable(initialX, initialY, onSnap) {
+          const [pos, setPos] = useState({ x: initialX, y: initialY });
+          const [isDragging, setIsDragging] = useState(false);
+          const offset = useRef({ x: 0, y: 0 });
+
+          const handleMouseDown = (e) => {
+            setIsDragging(true);
+            offset.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
+          };
+
+          useEffect(() => {
+            const handleMouseMove = (e) => { if (!isDragging) return; setPos({ x: e.clientX - offset.current.x, y: e.clientY - offset.current.y }); };
+            const handleMouseUp = (e) => {
+              if (isDragging) {
+                setIsDragging(false);
+                if (onSnap) {
+                  if (e.clientX < 50) onSnap('left');
+                  else if (e.clientX > window.innerWidth - 50) onSnap('right');
+                  else onSnap('none');
+                }
+              }
+            };
+            if (isDragging) { document.addEventListener('mousemove', handleMouseMove); document.addEventListener('mouseup', handleMouseUp); }
+            return () => { document.removeEventListener('mousemove', handleMouseMove); document.removeEventListener('mouseup', handleMouseUp); };
+          }, [isDragging, onSnap]);
+
+          return { pos, setPos, handleMouseDown, isDragging };
+        }
+
+        const BootAnimation = ({ onFinish }) => {
+          const [step, setStep] = useState(0);
+
+          useEffect(() => {
+            const t1 = setTimeout(() => setStep(1), 1000);
+            const t2 = setTimeout(() => setStep(2), 2200);
+            const t3 = setTimeout(() => setStep(3), 4000);
+            const t4 = setTimeout(() => onFinish(), 4500);
+            return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4); };
+          }, []); // Пустой массив зависимостей - таймеры не сбрасываются
+
+          const baseStyle = "absolute transition-all duration-1000 ease-in-out shadow-[0_0_15px_rgba(0,0,0,0.5)]";
+          const centerStyle = { top: '85px', left: '85px', width: '80px', height: '80px', backgroundColor: '#e2e8f0', borderRadius: '0px' };
+
+          const shapes = [
+            { pos: { top: '0px', left: '0px', width: '100px', height: '100px' }, color: '#00ff88', radius: '24px' },
+            { pos: { top: '0px', left: '110px', width: '140px', height: '140px' }, color: '#2B00FF', radius: '32px' },
+            { pos: { top: '110px', left: '0px', width: '100px', height: '90px' }, color: '#FF0033', radius: '24px' },
+            { pos: { top: '150px', left: '110px', width: '140px', height: '100px' }, color: '#55FF00', radius: '32px' },
+            { pos: { top: '210px', left: '15px', width: '70px', height: '40px' }, color: '#ccff00', radius: '20px' }
+          ];
+
+          return (
+            <div className={`fixed inset-0 z-[999999] bg-[#0c0c14] flex flex-col items-center justify-center transition-opacity duration-500 ${step === 3 ? 'opacity-0' : 'opacity-100'}`}>
+              <div className="relative w-[250px] h-[250px]">
+                {shapes.map((shape, i) => (
+                  <div key={i} className={baseStyle} style={step === 0 ? centerStyle : step === 1 ? { ...shape.pos, backgroundColor: '#e2e8f0', borderRadius: '0px' } : { ...shape.pos, backgroundColor: shape.color, borderRadius: shape.radius } } />
+                ))}
+              </div>
+              <div className={`mt-16 text-white font-bold text-4xl tracking-widest transition-all duration-1000 ${step >= 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>RusWin</div>
+            </div>
+          );
+        };
+
+        const OOBESetup = ({ onComplete }) => {
+          const [step, setStep] = useState(1);
+          const [lang, setLang] = useState('ru');
+          const [name, setName] = useState('');
+          const [wall, setWall] = useState('linear-gradient(135deg, #0ea5e9 0%, #3b82f6 40%, #8b5cf6 80%, #1e1b4b 100%)');
+
+          const t = TRANSLATIONS[lang] || TRANSLATIONS['ru'];
+
+          const handleFinish = () => {
+            onComplete({ lang, username: name || (lang === 'ru' ? 'Пользователь' : 'User'), wallpaper: wall });
+          };
+
+          return (
+            <div className="fixed inset-0 z-[900000] bg-gradient-to-br from-indigo-900 to-black flex items-center justify-center">
+              <div className="liquid-glass w-[600px] h-[400px] rounded-[3rem] p-10 flex flex-col relative overflow-hidden animate-slide-up text-white">
+                
+                {step === 1 && (
+                  <div className="flex flex-col h-full animate-fade-in">
+                    <h1 className="text-4xl font-light mb-8">Выберите язык / Select Language</h1>
+                    <div className="flex gap-4">
+                      <button onClick={() => setLang('ru')} className={`flex-1 py-6 rounded-2xl border-2 transition-all ${lang === 'ru' ? 'border-blue-400 bg-white/20' : 'border-transparent bg-white/5 hover:bg-white/10'}`}><span className="text-2xl font-bold">🇷🇺 Русский</span></button>
+                      <button onClick={() => setLang('en')} className={`flex-1 py-6 rounded-2xl border-2 transition-all ${lang === 'en' ? 'border-blue-400 bg-white/20' : 'border-transparent bg-white/5 hover:bg-white/10'}`}><span className="text-2xl font-bold">🇬🇧 English</span></button>
+                    </div>
+                    <button onClick={() => setStep(2)} className="mt-auto self-end px-8 py-3 bg-blue-600 rounded-full font-bold hover:bg-blue-500 transition-colors">Далее / Next</button>
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="flex flex-col h-full animate-fade-in">
+                    <h1 className="text-4xl font-light mb-4">{lang === 'ru' ? 'Как к вам обращаться?' : 'Who is using this PC?'}</h1>
+                    <p className="opacity-70 mb-8">{lang === 'ru' ? 'Введите имя вашей учетной записи.' : 'Enter your account name.'}</p>
+                    <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder={lang === 'ru' ? 'Ваше имя...' : 'Your name...'} className="w-full bg-white/10 border border-white/20 rounded-2xl p-4 text-xl outline-none focus:border-blue-400 focus:bg-white/20 transition-all" autoFocus />
+                    <button onClick={() => setStep(3)} disabled={!name.trim()} className="mt-auto self-end px-8 py-3 bg-blue-600 rounded-full font-bold hover:bg-blue-500 disabled:opacity-50 transition-colors">{lang === 'ru' ? 'Далее' : 'Next'}</button>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="flex flex-col h-full animate-fade-in">
+                    <h1 className="text-4xl font-light mb-4">{t.personalization}</h1>
+                    <p className="opacity-70 mb-6">{lang === 'ru' ? 'Выберите стиль оформления.' : 'Choose your visual style.'}</p>
+                    <div className="flex gap-4">
+                      <div onClick={() => setWall('linear-gradient(135deg, #0ea5e9 0%, #3b82f6 40%, #8b5cf6 80%, #1e1b4b 100%)')} className={`flex-1 h-32 rounded-2xl cursor-pointer border-2 transition-all ${wall.includes('linear') ? 'border-white' : 'border-transparent'}`} style={{background: 'linear-gradient(135deg, #0ea5e9 0%, #3b82f6 40%, #8b5cf6 80%, #1e1b4b 100%)'}}></div>
+                      <div onClick={() => setWall('animated')} className={`flex-1 h-32 rounded-2xl cursor-pointer border-2 transition-all flex items-center justify-center text-center font-bold animated-bg ${wall === 'animated' ? 'border-white' : 'border-transparent'}`}>Живые обои<br/>Live Gradient</div>
+                    </div>
+                    <button onClick={handleFinish} className="mt-auto self-end px-8 py-3 bg-green-500 rounded-full font-bold hover:bg-green-400 transition-colors flex items-center gap-2"><Sparkles size={20}/> {lang === 'ru' ? 'Начать работу' : 'Let\'s go'}</button>
+                  </div>
+                )}
+
+              </div>
+            </div>
+          );
+        };
+
+        const NotepadApp = ({ fileContext, fileSystem, setFileSystem, t }) => {
+          const [content, setContent] = useState(fileContext ? fileContext.content : '');
+          const [fileName, setFileName] = useState(fileContext ? fileContext.name : 'Новый документ.txt');
+          const [fileId, setFileId] = useState(fileContext ? fileContext.id : null);
+          const [savedVis, setSavedVis] = useState(false);
+
+          const handleSave = () => {
+            if (fileId) {
+              setFileSystem(fs => fs.map(f => f.id === fileId ? { ...f, name: fileName, content } : f));
+            } else {
+              const newFile = { id: Date.now().toString(), name: fileName, type: 'text', content, parent: 'documents' };
+              setFileSystem(fs => [...fs, newFile]);
+              setFileId(newFile.id);
+            }
+            setSavedVis(true); setTimeout(() => setSavedVis(false), 2000);
+          };
+
+          return (
+            <div className="flex flex-col h-full w-full bg-white/80 dark:bg-gray-900/80 backdrop-blur-md">
+              <div className="flex items-center gap-2 p-2 border-b border-gray-200/50 dark:border-gray-800/50">
+                <input type="text" value={fileName} onChange={e => setFileName(e.target.value)} className="bg-white/50 dark:bg-black/50 border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm rounded-lg flex-1 outline-none focus:border-blue-500 text-gray-800 dark:text-gray-100" />
+                <button onClick={handleSave} className="flex items-center gap-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm transition-colors shadow-lg shadow-blue-500/30"><Save size={16} /> {savedVis ? '✓' : ''}</button>
+              </div>
+              <textarea value={content} onChange={e => setContent(e.target.value)} className="flex-1 w-full p-4 resize-none outline-none bg-transparent text-gray-800 dark:text-gray-100 font-mono text-sm" placeholder="..." spellCheck="false" />
+            </div>
+          );
+        };
+
+        const SnakeGame = ({ t }) => {
+          const canvasRef = useRef(null);
+          const [score, setScore] = useState(0);
+          const [gameOver, setGameOver] = useState(false);
+          const gridSize = 20;
+
+          useEffect(() => {
+            const canvas = canvasRef.current; const ctx = canvas.getContext('2d');
+            let snake = [{x: 10, y: 10}]; let food = {x: 15, y: 15};
+            let dx = 0; let dy = 0; let interval;
+
+            const placeFood = () => { food = { x: Math.floor(Math.random() * (canvas.width/gridSize)), y: Math.floor(Math.random() * (canvas.height/gridSize)) }; };
+            const reset = () => { snake = [{x: 10, y: 10}]; dx = 0; dy = 0; setScore(0); setGameOver(false); placeFood(); };
+
+            const draw = () => {
+              if (gameOver) return;
+              ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, canvas.width, canvas.height); // BG
+              
+              const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+              if (dx !== 0 || dy !== 0) snake.unshift(head);
+
+              if (head.x < 0 || head.x >= canvas.width/gridSize || head.y < 0 || head.y >= canvas.height/gridSize) { setGameOver(true); return; }
+              for (let i = 1; i < snake.length; i++) { if (head.x === snake[i].x && head.y === snake[i].y) { setGameOver(true); return; } }
+
+              if (head.x === food.x && head.y === food.y) { setScore(s => s + 10); placeFood(); } 
+              else if (dx !== 0 || dy !== 0) { snake.pop(); }
+
+              ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(food.x * gridSize + gridSize/2, food.y * gridSize + gridSize/2, gridSize/2 - 2, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#10b981'; snake.forEach((s) => { ctx.fillRect(s.x * gridSize + 1, s.y * gridSize + 1, gridSize - 2, gridSize - 2); });
+            };
+
+            const handleKeyDown = (e) => {
+              if(gameOver && e.key === 'Enter') reset();
+              if (e.key === 'ArrowUp' && dy === 0) { dx = 0; dy = -1; }
+              else if (e.key === 'ArrowDown' && dy === 0) { dx = 0; dy = 1; }
+              else if (e.key === 'ArrowLeft' && dx === 0) { dx = -1; dy = 0; }
+              else if (e.key === 'ArrowRight' && dx === 0) { dx = 1; dy = 0; }
+            };
+
+            document.addEventListener('keydown', handleKeyDown);
+            interval = setInterval(draw, 100);
+            return () => { clearInterval(interval); document.removeEventListener('keydown', handleKeyDown); };
+          }, [gameOver]);
+
+          return (
+            <div className="flex flex-col items-center justify-center h-full bg-slate-900 text-white font-mono p-4">
+              <div className="flex justify-between w-[400px] mb-2 text-green-400"><span>Score: {score}</span><span>Arrows to play</span></div>
+              <div className="relative">
+                <canvas ref={canvasRef} width={400} height={400} className="border border-slate-700 bg-slate-800 rounded-xl shadow-[0_0_30px_rgba(16,185,129,0.2)]" />
+                {gameOver && <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center rounded-xl backdrop-blur-sm"><h2 className="text-3xl font-bold text-red-500 mb-2">Game Over</h2><p>Press Enter</p></div>}
+              </div>
+            </div>
+          );
+        };
+
+        const MusicApp = () => {
+          const [playing, setPlaying] = useState(false);
+          return (
+            <div className="flex flex-col h-full bg-gradient-to-br from-indigo-900 via-purple-900 to-black text-white p-6 justify-between overflow-hidden relative">
+              <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564&auto=format&fit=crop')] opacity-20 bg-cover bg-center mix-blend-overlay"></div>
+              <div className="text-center mt-8 z-10">
+                <div className={`w-56 h-56 mx-auto rounded-full bg-gradient-to-tr from-pink-500 to-yellow-500 shadow-[0_0_80px_rgba(236,72,153,0.4)] flex items-center justify-center ${playing ? 'animate-[spin_4s_linear_infinite]' : ''}`}>
+                  <div className="w-16 h-16 bg-black rounded-full border-4 border-gray-800"></div>
+                </div>
+                <h2 className="text-3xl font-bold mt-8 drop-shadow-lg">Lo-Fi Beats</h2>
+                <p className="text-purple-300 font-medium tracking-widest mt-1">RusMusic Station</p>
+              </div>
+              <div className="liquid-glass rounded-3xl p-6 flex flex-col gap-6 z-10">
+                <div className="h-2 bg-white/20 rounded-full overflow-hidden"><div className="h-full bg-pink-500 w-1/3"></div></div>
+                <div className="flex justify-center items-center gap-8">
+                  <button className="p-3 hover:bg-white/20 rounded-full transition-colors"><SkipBack size={28} /></button>
+                  <button onClick={() => setPlaying(!playing)} className="p-5 bg-pink-600 hover:bg-pink-500 rounded-full transition-all hover:scale-105 shadow-[0_0_30px_rgba(236,72,153,0.5)]">
+                    {playing ? <Pause size={32} /> : <Play size={32} className="ml-1" />}
+                  </button>
+                  <button className="p-3 hover:bg-white/20 rounded-full transition-colors"><SkipForward size={28} /></button>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        const PaintApp = () => {
+          const canvasRef = useRef(null); const ctxRef = useRef(null);
+          const isDrawing = useRef(false); const lastPos = useRef({ x: 0, y: 0 });
+          const [color, setColor] = useState('#ec4899'); const [brushSize, setBrushSize] = useState(5);
+          const [tool, setTool] = useState('neon'); // brush, eraser, neon, mirror
+          const colorRef = useRef(color); const sizeRef = useRef(brushSize); const toolRef = useRef(tool);
+
+          useEffect(() => { colorRef.current = color; }, [color]);
+          useEffect(() => { sizeRef.current = brushSize; }, [brushSize]);
+          useEffect(() => { toolRef.current = tool; }, [tool]);
+
+          useEffect(() => {
+            const canvas = canvasRef.current; canvas.width = 1200; canvas.height = 800;
+            const ctx = canvas.getContext('2d'); ctx.fillStyle = '#1e1e1e'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctxRef.current = ctx;
+          }, []);
+
+          const getCoordinates = (e) => {
+            const canvas = canvasRef.current; const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width; const scaleY = canvas.height / rect.height;
+            return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
+          };
+
+          const startDrawing = (e) => { isDrawing.current = true; lastPos.current = getCoordinates(e); };
+          const stopDrawing = () => { isDrawing.current = false; };
+          const draw = (e) => {
+            if (!isDrawing.current) return;
+            const ctx = ctxRef.current; const canvas = canvasRef.current; const pos = getCoordinates(e);
+            ctx.lineWidth = sizeRef.current; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+            if (toolRef.current === 'eraser') { ctx.strokeStyle = '#1e1e1e'; ctx.shadowBlur = 0; } 
+            else if (toolRef.current === 'neon') { ctx.strokeStyle = colorRef.current; ctx.shadowBlur = 15; ctx.shadowColor = colorRef.current; } 
+            else { ctx.strokeStyle = colorRef.current; ctx.shadowBlur = 0; }
+
+            ctx.beginPath(); ctx.moveTo(lastPos.current.x, lastPos.current.y); ctx.lineTo(pos.x, pos.y); ctx.stroke();
+            if (toolRef.current === 'mirror') { const cw = canvas.width; ctx.beginPath(); ctx.moveTo(cw - lastPos.current.x, lastPos.current.y); ctx.lineTo(cw - pos.x, pos.y); ctx.stroke(); }
+            lastPos.current = pos;
+          };
+
+          const clearCanvas = () => { const canvas = canvasRef.current; const ctx = ctxRef.current; ctx.fillStyle = '#1e1e1e'; ctx.fillRect(0, 0, canvas.width, canvas.height); };
+          
+          const toolClass = (t) => `p-2 rounded-xl transition-all ${tool === t ? 'bg-pink-500/20 text-pink-400 border border-pink-500/50' : 'hover:bg-white/10 text-gray-300 border border-transparent'}`;
+
+          return (
+            <div className="flex flex-col h-full w-full bg-gray-900">
+              <div className="flex items-center gap-4 p-3 liquid-glass border-b border-white/10 z-10">
+                <div className="flex gap-1 border-r border-gray-700 pr-4">
+                  <button onClick={() => setTool('brush')} className={toolClass('brush')}><PenTool size={18} /></button>
+                  <button onClick={() => setTool('eraser')} className={toolClass('eraser')}><Eraser size={18} /></button>
+                  <button onClick={() => setTool('neon')} className={toolClass('neon')}><Wand2 size={18} /></button>
+                  <button onClick={() => setTool('mirror')} className={toolClass('mirror')}><SplitSquareHorizontal size={18} /></button>
+                </div>
+                <div className="flex items-center gap-3 border-r border-gray-700 pr-4">
+                  <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="w-8 h-8 rounded-full cursor-pointer bg-transparent border-0" />
+                  <input type="range" min="1" max="50" value={brushSize} onChange={(e) => setBrushSize(parseInt(e.target.value))} className="w-24 accent-pink-500" />
+                </div>
+                <button onClick={clearCanvas} className="ml-auto px-4 py-2 text-sm bg-white/10 hover:bg-white/20 text-white rounded-xl transition-colors font-medium">Очистить</button>
+              </div>
+              <div className="flex-1 bg-black p-4 overflow-hidden flex items-center justify-center">
+                <canvas ref={canvasRef} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseOut={stopDrawing} className="w-full h-full cursor-crosshair rounded-xl shadow-2xl shadow-pink-500/10" />
+              </div>
+            </div>
+          );
+        };
+
+        const DesktopWidget = ({ widget, updateWidget, removeWidget, zIndex, onFocus }) => {
+          const { pos, handleMouseDown, isDragging } = useDraggable(widget.x, widget.y);
+          const [isEditing, setIsEditing] = useState(!widget.url);
+          const [urlInput, setUrlInput] = useState(widget.url || '');
+
+          const handleSave = () => {
+            let finalUrl = urlInput;
+            if (finalUrl.includes('youtube.com/watch?v=')) { finalUrl = finalUrl.replace('watch?v=', 'embed/'); } 
+            else if (finalUrl && !finalUrl.startsWith('http')) { finalUrl = 'https://' + finalUrl; }
+            updateWidget(widget.id, { ...widget, url: finalUrl });
+            setIsEditing(false);
+          };
+
+          return (
+            <div onMouseDownCapture={onFocus} style={{ left: pos.x, top: pos.y, zIndex }} className={`absolute flex flex-col overflow-hidden liquid-glass rounded-3xl group w-80 h-64 resize`}>
+              <div onMouseDown={handleMouseDown} className="absolute top-0 left-0 w-full h-10 bg-black/30 dark:bg-white/20 flex items-center justify-between px-4 cursor-move opacity-0 group-hover:opacity-100 transition-opacity z-50 backdrop-blur-md">
+                <div className="flex items-center gap-2"><Globe size={14} className="text-white" /><span className="text-xs text-white font-medium drop-shadow-md">Web</span></div>
+                <div className="flex gap-2">
+                  <button onMouseDown={e => e.stopPropagation()} onClick={() => setIsEditing(!isEditing)} className="text-white hover:text-blue-300 transition-colors"><Settings size={14} /></button>
+                  <button onMouseDown={e => e.stopPropagation()} onClick={() => removeWidget(widget.id)} className="text-white hover:text-red-400 transition-colors"><X size={14} /></button>
+                </div>
+              </div>
+              <div className="flex-1 w-full h-full relative rounded-3xl overflow-hidden" style={{ pointerEvents: isDragging ? 'none' : 'auto' }}>
+                {isEditing ? (
+                  <div className="flex flex-col gap-3 p-6 justify-center h-full bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl">
+                    <p className="text-sm font-medium text-gray-800 dark:text-gray-200">URL (YouTube / Website)</p>
+                    <input type="text" value={urlInput} onChange={e => setUrlInput(e.target.value)} placeholder="youtube.com/watch?v=..." className="w-full p-3 text-sm border border-gray-300 dark:border-gray-600 rounded-xl outline-none dark:bg-gray-800 dark:text-white" onKeyDown={e => e.key === 'Enter' && handleSave()} />
+                    <button onClick={handleSave} className="bg-blue-600 text-white py-3 rounded-xl text-sm font-bold hover:bg-blue-700 shadow-lg">Save</button>
+                  </div>
+                ) : (
+                  <iframe src={widget.url} className="w-full h-full border-none bg-white dark:bg-gray-900" title={`widget-${widget.id}`} sandbox="allow-same-origin allow-scripts allow-popups allow-forms" />
+                )}
+              </div>
+            </div>
+          );
+        };
+
+        const Window = ({ win, onClose, onMinimize, onFocus, zIndex, isActive, fileSystem, setFileSystem, openApp, installedApps, installApp, isTabletMode, t, lang, setLang, setWallpaper, setHasCompletedSetup }) => {
+          const { app, fileContext, id, isMinimized } = win;
+          const [snapMode, setSnapMode] = useState('none');
+          
+          const handleSnap = (mode) => { if (!isTabletMode) setSnapMode(mode); };
+          const { pos, handleMouseDown, isDragging } = useDraggable( Math.random() * 100 + 100, Math.random() * 100 + 50, handleSnap );
+          useEffect(() => { if (isDragging && snapMode !== 'none') setSnapMode('none'); }, [isDragging]);
+
+          const renderContent = () => {
+            switch (app.id) {
+              case 'notepad': return <NotepadApp fileContext={fileContext} fileSystem={fileSystem} setFileSystem={setFileSystem} t={t} />;
+              case 'browser': return <div className="h-full bg-white dark:bg-gray-900 flex flex-col"><div className="p-2 border-b liquid-glass"><input type="text" defaultValue="https://ru.wikipedia.org" className="w-full bg-white/50 dark:bg-black/50 border border-white/20 rounded-full px-4 py-2 outline-none dark:text-white" /></div><iframe src="https://ru.wikipedia.org" className="flex-1 border-none" /></div>;
+              case 'paint': return <PaintApp />;
+              case 'snake': return <SnakeGame t={t} />;
+              case 'music': return <MusicApp />;
+              case 'explorer':
+                const [currentPath, setCurrentPath] = useState('desktop');
+                const currentFiles = fileSystem.filter(f => f.parent === currentPath);
+                return (
+                  <div className="flex h-full bg-white/80 dark:bg-gray-900/80 backdrop-blur-md">
+                    <div className="w-48 border-r border-gray-200/50 dark:border-gray-800/50 p-3 text-sm text-gray-600 dark:text-gray-400 space-y-2">
+                      <div onClick={() => setCurrentPath('desktop')} className={`p-2.5 rounded-xl cursor-pointer transition-colors ${currentPath === 'desktop' ? 'text-blue-600 bg-blue-50 dark:bg-blue-900/30 font-medium' : 'hover:bg-gray-100 dark:hover:bg-gray-800'}`}>{t.desktop}</div>
+                      <div onClick={() => setCurrentPath('documents')} className={`p-2.5 rounded-xl cursor-pointer transition-colors ${currentPath === 'documents' ? 'text-blue-600 bg-blue-50 dark:bg-blue-900/30 font-medium' : 'hover:bg-gray-100 dark:hover:bg-gray-800'}`}>{t.documents}</div>
+                      <div onClick={() => setCurrentPath('trash')} className={`p-2.5 rounded-xl cursor-pointer flex items-center gap-2 transition-colors ${currentPath === 'trash' ? 'text-red-600 bg-red-50 dark:bg-red-900/30 font-medium' : 'hover:bg-gray-100 dark:hover:bg-gray-800'}`}><Trash2 size={16}/> {t.trash}</div>
+                    </div>
+                    <div className="flex-1 flex flex-col">
+                      <div className="h-14 border-b border-gray-200/50 dark:border-gray-800/50 flex items-center px-4 gap-3 bg-white/50 dark:bg-black/20">
+                        {currentPath !== 'trash' ? (
+                          <>
+                            <button onClick={() => setFileSystem([...fileSystem, { id: Date.now().toString(), name: t.createFolder, type: 'folder', parent: currentPath }])} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-gray-800 shadow-sm hover:shadow text-sm border border-gray-100 dark:border-gray-700 transition-all"><FolderPlus size={16} className="text-blue-500" /> {t.createFolder}</button>
+                            <button onClick={() => setFileSystem([...fileSystem, { id: Date.now().toString(), name: t.createFile, type: 'text', content: '', parent: currentPath }])} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-gray-800 shadow-sm hover:shadow text-sm border border-gray-100 dark:border-gray-700 transition-all"><FilePlus size={16} className="text-blue-500" /> {t.createFile}</button>
+                          </>
+                        ) : (
+                          <button onClick={() => setFileSystem(fs => fs.filter(f => f.parent !== 'trash'))} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-100 text-red-600 text-sm font-medium"><Trash2 size={16} /> {t.emptyTrash}</button>
+                        )}
+                      </div>
+                      <div className="flex-1 p-6 grid grid-cols-4 gap-6 content-start overflow-y-auto">
+                        {currentFiles.length === 0 && <div className="col-span-full text-center text-gray-400 mt-10">{t.emptyFolder}</div>}
+                        {currentFiles.map(file => (
+                          <div key={file.id} onDoubleClick={() => { if(currentPath==='trash') return; if (file.type === 'folder') setCurrentPath(file.id); if (file.type === 'text') openApp({ id: 'notepad', titleKey: 'app_notepad', icon: FileText, color: 'text-blue-500' }, file); }} className="flex flex-col items-center gap-3 p-3 hover:bg-black/5 dark:hover:bg-white/5 rounded-2xl cursor-pointer group relative transition-colors">
+                            {file.type === 'folder' ? <Folder size={48} className="text-yellow-400 fill-yellow-100 dark:fill-yellow-900 drop-shadow-sm" /> : <FileText size={48} className="text-blue-400 fill-blue-50 dark:fill-blue-900 drop-shadow-sm" />}
+                            <span className="text-xs text-center font-medium text-gray-700 dark:text-gray-200 break-words w-full line-clamp-2">{file.name}</span>
+                            {currentPath === 'trash' ? (
+                              <button onClick={(e) => { e.stopPropagation(); setFileSystem(fs => fs.map(f => f.id === file.id ? {...f, parent: 'desktop'} : f)); }} className="opacity-0 group-hover:opacity-100 absolute top-0 right-0 p-1.5 bg-green-500 text-white rounded-full shadow-lg"><RefreshCw size={14} /></button>
+                            ) : (
+                              <button onClick={(e) => { e.stopPropagation(); setFileSystem(fs => fs.map(f => f.id === file.id ? {...f, parent: 'trash'} : f)); }} className="opacity-0 group-hover:opacity-100 absolute top-0 right-0 p-1.5 bg-red-500 text-white rounded-full shadow-lg"><X size={14} /></button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              case 'settings':
+                const [showReset, setShowReset] = useState(false);
+                const handleImageUpload = (e) => {
+                  const file = e.target.files[0];
+                  if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                      const img = new Image();
+                      img.onload = () => {
+                        const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+                        let w = img.width, h = img.height; const max = 1920;
+                        if (w > max || h > max) { if (w > h) { h *= max/w; w = max; } else { w *= max/h; h = max; } }
+                        canvas.width = w; canvas.height = h; ctx.drawImage(img, 0, 0, w, h);
+                        setWallpaper(`url(${canvas.toDataURL('image/jpeg', 0.8)})`);
+                      };
+                      img.src = ev.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                  }
+                };
+                const handleFullReset = () => { localStorage.clear(); setHasCompletedSetup(false); window.location.reload(); };
+
+                return (
+                  <div className="p-8 h-full bg-gray-50/90 dark:bg-gray-900/90 backdrop-blur-xl overflow-y-auto space-y-8">
+                    <h2 className="text-3xl font-light text-gray-800 dark:text-white">{t.app_settings}</h2>
+                    
+                    <div className="liquid-glass p-6 rounded-3xl">
+                      <h3 className="font-semibold text-lg mb-4 text-gray-800 dark:text-white flex items-center gap-2"><Globe size={20}/> {t.sysLang}</h3>
+                      <div className="flex gap-4">
+                        <button onClick={() => setLang('ru')} className={`px-6 py-3 rounded-xl border-2 transition-all font-medium ${lang === 'ru' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'}`}>Русский</button>
+                        <button onClick={() => setLang('en')} className={`px-6 py-3 rounded-xl border-2 transition-all font-medium ${lang === 'en' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'}`}>English</button>
+                      </div>
+                    </div>
+
+                    <div className="liquid-glass p-6 rounded-3xl">
+                      <h3 className="font-semibold text-lg mb-4 text-gray-800 dark:text-white flex items-center gap-2"><ImageIcon size={20}/> {t.personalization}</h3>
+                      <div className="flex flex-wrap gap-4 items-center">
+                        <button onClick={() => setWallpaper('linear-gradient(135deg, #0ea5e9 0%, #3b82f6 40%, #8b5cf6 80%, #1e1b4b 100%)')} className="px-6 py-3 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 hover:shadow-md transition-all font-medium text-gray-700 dark:text-gray-200">{t.resetDef}</button>
+                        <button onClick={() => setWallpaper('animated')} className="px-6 py-3 animated-bg text-white rounded-xl shadow-md hover:shadow-lg transition-all font-bold flex items-center gap-2"><Sparkles size={18}/> Live</button>
+                        <label className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-md cursor-pointer transition-colors font-medium">
+                          {t.uploadImg}
+                          <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="liquid-glass p-6 rounded-3xl border-red-200 dark:border-red-900/50">
+                      <h3 className="font-semibold text-lg mb-4 text-red-600 dark:text-red-400">{t.sysReset}</h3>
+                      {showReset ? (
+                        <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-200 dark:border-red-800">
+                          <p className="text-red-700 dark:text-red-300 mb-4 font-medium">{t.confirmReset}</p>
+                          <div className="flex gap-4">
+                            <button onClick={handleFullReset} className="px-6 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold shadow-lg">{t.yesReset}</button>
+                            <button onClick={() => setShowReset(false)} className="px-6 py-2 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50">{t.noReset}</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button onClick={() => setShowReset(true)} className="px-6 py-3 bg-red-100 hover:bg-red-200 text-red-700 dark:bg-red-500/20 dark:hover:bg-red-500/30 dark:text-red-400 rounded-xl transition-colors font-medium">{t.sysReset}</button>
+                      )}
+                    </div>
+                  </div>
+                );
+              case 'copilot': return <div className="p-8 h-full bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-gray-900 dark:to-indigo-950 text-xl font-light">{t.app_copilot} - AI Assistant is ready.</div>;
+              case 'store':
+                return (
+                  <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900 overflow-hidden">
+                    <div className="p-8 pb-4 border-b border-gray-200 dark:border-gray-800 liquid-glass flex justify-between items-center">
+                      <h2 className="text-3xl font-light text-gray-800 dark:text-white">RusStore</h2>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-8 space-y-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {STORE_APPS.map(sa => (
+                          <div key={sa.id} className="liquid-glass p-5 rounded-3xl flex flex-col gap-4 hover:-translate-y-1 transition-transform">
+                            <div className="flex items-center gap-4">
+                              <div className="w-14 h-14 rounded-2xl flex items-center justify-center bg-white/50 dark:bg-black/30 shadow-inner"><sa.icon size={28} className={sa.color} /></div>
+                              <div className="flex-1"><h4 className="font-bold text-gray-800 dark:text-white text-lg">{t[sa.titleKey]}</h4><p className="text-xs text-gray-500 dark:text-gray-400">{t[sa.categoryKey]}</p></div>
+                            </div>
+                            <div className="flex items-center justify-between mt-auto pt-4">
+                              {installedApps.includes(sa.id) ? <button onClick={() => openApp(sa)} className="px-5 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-white text-sm font-bold rounded-xl w-full transition-colors">{t.open}</button> : <button onClick={() => installApp(sa.id)} className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl w-full transition-colors shadow-lg shadow-blue-500/30">{t.install}</button>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              case 'calculator': return <div className="flex flex-col h-full bg-gray-100 dark:bg-gray-900 p-6"><div className="flex-1 flex items-end justify-end p-6 text-6xl font-light text-gray-800 dark:text-white">0</div><div className="grid grid-cols-4 gap-3">{['C','+/-','%','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','='].map((btn, i) => (<button key={i} className={`p-5 rounded-2xl text-2xl font-medium transition-transform active:scale-95 ${btn === '=' ? 'bg-blue-600 text-white col-span-2 shadow-lg' : btn === '0' ? 'col-span-2 bg-white dark:bg-gray-800 text-gray-800 dark:text-white shadow-sm' : /[0-9.]/.test(btn) ? 'bg-white dark:bg-gray-800 text-gray-800 dark:text-white shadow-sm' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white'}`}>{btn}</button>))}</div></div>;
+              case 'weather': return <div className="flex flex-col h-full bg-gradient-to-b from-blue-400 to-blue-700 text-white p-8 items-center justify-center relative overflow-hidden"><CloudSun size={150} className="mb-6 drop-shadow-2xl z-10" /><h2 className="text-5xl font-bold z-10">Moscow</h2><p className="text-7xl font-light my-4 z-10">+15°</p><div className="absolute top-0 left-0 opacity-10"><CloudSun size={300} /></div></div>;
+              case 'terminal': return <div className="h-full bg-black text-green-500 font-mono p-6 text-sm">RusWin [Version 12.0]<br/>(c) RusWin Corp.<br/><br/>C:\&gt; <span className="animate-pulse">_</span></div>;
+              default: return <div className="p-6">Content</div>;
+            }
+          };
+
+          let windowStyle = { left: pos.x, top: pos.y, width: '850px', height: '550px' };
+          if (isTabletMode || snapMode === 'maximized') windowStyle = { left: 0, top: 0, width: '100vw', height: 'calc(100vh - 5rem)', borderRadius: 0 };
+          else if (snapMode === 'left') windowStyle = { left: 0, top: 0, width: '50vw', height: 'calc(100vh - 5rem)', borderRadius: 0 };
+          else if (snapMode === 'right') windowStyle = { left: '50vw', top: 0, width: '50vw', height: 'calc(100vh - 5rem)', borderRadius: 0 };
+
+          return (
+            <div onMouseDownCapture={() => onFocus(id)} style={{ ...windowStyle, zIndex: zIndex, transition: isDragging ? 'none' : 'all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)' }} className={`absolute flex-col overflow-hidden liquid-glass transition-all duration-300 ${snapMode === 'none' && !isTabletMode ? 'rounded-[2rem]' : ''} ${isActive ? 'ring-1 ring-white/50 shadow-[0_40px_80px_-20px_rgba(0,0,0,0.5)]' : 'opacity-[0.95]'} ${isMinimized ? 'hidden' : 'flex'}`}>
+              <div onMouseDown={handleMouseDown} onDoubleClick={() => setSnapMode(s => s === 'maximized' ? 'none' : 'maximized')} className={`flex items-center justify-between h-14 px-5 select-none ${snapMode !== 'none' || isTabletMode ? 'cursor-default' : 'cursor-move'} bg-white/10 dark:bg-black/10 border-b border-white/20`}>
+                <div className="flex items-center gap-3 text-sm text-gray-800 dark:text-gray-200"><app.icon size={18} className={app.color} /><span className="font-semibold">{fileContext ? fileContext.name : t[app.titleKey] || app.titleKey}</span></div>
+                <div className="flex items-center gap-2">
+                  <button onClick={(e) => { e.stopPropagation(); onMinimize(id); }} className="p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded-xl transition-colors"><Minus size={16} /></button>
+                  <button onClick={() => setSnapMode(s => s === 'maximized' ? 'none' : 'maximized')} className={`p-2 hover:bg-black/10 dark:hover:bg-white/10 rounded-xl transition-colors ${isTabletMode ? 'hidden' : ''}`}><Maximize2 size={16} /></button>
+                  <button onClick={(e) => { e.stopPropagation(); onClose(id); }} className="p-2 hover:bg-red-500 hover:text-white rounded-xl transition-colors"><X size={16} /></button>
+                </div>
+              </div>
+              <div className="flex-1 overflow-hidden relative bg-white/50 dark:bg-gray-900/50 backdrop-blur-3xl">{renderContent()}</div>
+            </div>
+          );
+        };
+
+        function RusWinConcept() {
+          // System States (Loaded from LocalStorage)
+          const [lang, setLang] = useState(() => localStorage.getItem('ruswin_lang') || 'ru');
+          const [username, setUsername] = useState(() => localStorage.getItem('ruswin_username') || 'Пользователь');
+          const [hasCompletedSetup, setHasCompletedSetup] = useState(() => localStorage.getItem('ruswin_setup') === 'true');
+          const [wallpaper, setWallpaper] = useState(() => localStorage.getItem('ruswin_wallpaper') || 'linear-gradient(135deg, #0ea5e9 0%, #3b82f6 40%, #8b5cf6 80%, #1e1b4b 100%)');
+          const [installedApps, setInstalledApps] = useState(() => JSON.parse(localStorage.getItem('ruswin_apps')) || []);
+          const [pinnedAppIds, setPinnedAppIds] = useState(() => JSON.parse(localStorage.getItem('ruswin_pinned')) || START_PINNED.map(a => a.id));
+          const [fileSystem, setFileSystem] = useState(() => JSON.parse(localStorage.getItem('ruswin_fs')) || [
+            { id: '1', name: 'Идеи.txt', type: 'text', content: 'RusWin UI Ideas...', parent: 'desktop' },
+            { id: '2', name: 'Проекты', type: 'folder', parent: 'desktop' }
+          ]);
+          const [widgets, setWidgets] = useState(() => JSON.parse(localStorage.getItem('ruswin_widgets')) || []);
+
+          // Sync to LocalStorage
+          useEffect(() => { localStorage.setItem('ruswin_lang', lang); }, [lang]);
+          useEffect(() => { localStorage.setItem('ruswin_username', username); }, [username]);
+          useEffect(() => { localStorage.setItem('ruswin_setup', hasCompletedSetup); }, [hasCompletedSetup]);
+          useEffect(() => { localStorage.setItem('ruswin_wallpaper', wallpaper); }, [wallpaper]);
+          useEffect(() => { localStorage.setItem('ruswin_apps', JSON.stringify(installedApps)); }, [installedApps]);
+          useEffect(() => { localStorage.setItem('ruswin_pinned', JSON.stringify(pinnedAppIds)); }, [pinnedAppIds]);
+          useEffect(() => { localStorage.setItem('ruswin_fs', JSON.stringify(fileSystem)); }, [fileSystem]);
+          useEffect(() => { localStorage.setItem('ruswin_widgets', JSON.stringify(widgets)); }, [widgets]);
+
+          const t = TRANSLATIONS[lang] || TRANSLATIONS['ru'];
+
+          // UI States
+          const [isBooting, setIsBooting] = useState(true);
+          const [isLocked, setIsLocked] = useState(true);
+          const [time, setTime] = useState(new Date());
+          const [isTabletMode, setIsTabletMode] = useState(false);
+          const [isStartOpen, setIsStartOpen] = useState(false);
+          const [isActionCenterOpen, setIsActionCenterOpen] = useState(false);
+          const [openWindows, setOpenWindows] = useState([]);
+          const [highestZIndex, setHighestZIndex] = useState(10);
+          const [brightness, setBrightness] = useState(100);
+          const [searchInput, setSearchInput] = useState('');
+          const [contextMenu, setContextMenu] = useState(null);
+
+          useEffect(() => { const timer = setInterval(() => setTime(new Date()), 1000); return () => clearInterval(timer); }, []);
+
+          const handleOOBEComplete = (data) => {
+            setLang(data.lang); setUsername(data.username); setWallpaper(data.wallpaper); setHasCompletedSetup(true);
+          };
+
+          const openApp = (app, fileContext = null) => {
+            setIsStartOpen(false);
+            const windowId = fileContext ? `${app.id}-${fileContext.id}` : app.id;
+            const existingWin = openWindows.find(w => w.id === windowId);
+            if (!existingWin) { setOpenWindows([...openWindows, { id: windowId, app, zIndex: highestZIndex + 1, fileContext, isMinimized: false }]); setHighestZIndex(prev => prev + 1); } 
+            else focusWindow(windowId);
+          };
+
+          const closeApp = (id) => setOpenWindows(openWindows.filter(w => w.id !== id));
+          const minimizeWindow = (id) => setOpenWindows(openWindows.map(w => w.id === id ? { ...w, isMinimized: true } : w));
+          const focusWindow = (id) => {
+            setHighestZIndex(prev => prev + 1);
+            setOpenWindows(openWindows.map(w => w.id === id ? { ...w, zIndex: highestZIndex + 1, isMinimized: false } : w));
+            setIsStartOpen(false);
+          };
+
+          const toggleWindowVisibility = (appId) => {
+            const wins = openWindows.filter(w => w.app.id === appId);
+            if (wins.length === 0) return; // shouldn't happen from taskbar
+            const win = wins[0];
+            if (win.id === activeAppId && !win.isMinimized) minimizeWindow(win.id);
+            else focusWindow(win.id);
+          };
+
+          const visibleWindows = openWindows.filter(w => !w.isMinimized);
+          const activeAppId = visibleWindows.length > 0 ? visibleWindows.reduce((prev, current) => (prev.zIndex > current.zIndex) ? prev : current).id : null;
+
+          const allAvailableApps = [ ...Object.values(APPS), ...installedApps.map(id => STORE_APPS.find(a => a.id === id)).filter(Boolean) ];
+          const searchResults = searchInput ? [
+            ...allAvailableApps.filter(a => t[a.titleKey]?.toLowerCase().includes(searchInput.toLowerCase())),
+            ...fileSystem.filter(f => f.name.toLowerCase().includes(searchInput.toLowerCase())).map(f => ({ ...f, isFile: true }))
+          ] : [];
+
+          // Boot Flow
+          if (isBooting) return <BootAnimation onFinish={() => setIsBooting(false)} />;
+          if (!hasCompletedSetup) return <OOBESetup onComplete={handleOOBEComplete} />;
+          if (isLocked) {
+            return (
+              <div onClick={() => setIsLocked(false)} className={`w-full h-screen bg-cover bg-center flex flex-col items-center justify-center text-white cursor-pointer transition-opacity duration-1000 ${wallpaper === 'animated' ? 'animated-bg' : ''}`} style={{ backgroundImage: wallpaper !== 'animated' ? wallpaper : 'none' }}>
+                <div className="absolute inset-0 bg-black/40 backdrop-blur-sm z-0"></div>
+                <div className="z-10 text-center animate-slide-up">
+                  <h1 className="text-9xl font-light mb-6 drop-shadow-2xl">{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</h1>
+                  <p className="text-3xl font-medium drop-shadow-lg">{time.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                </div>
+                <div className="absolute bottom-16 z-10 flex flex-col items-center animate-bounce">
+                  <ChevronUp size={40} className="opacity-80" />
+                  <p className="text-lg font-medium mt-2">{lang === 'ru' ? 'Кликните, чтобы разблокировать' : 'Click to unlock'}</p>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div className={`relative w-full h-screen overflow-hidden text-gray-800 dark:text-gray-100 ${wallpaper === 'animated' ? 'animated-bg' : ''}`} style={{ backgroundImage: wallpaper !== 'animated' ? wallpaper : 'none', filter: `brightness(${brightness}%)` }} onClick={() => { setIsStartOpen(false); setIsActionCenterOpen(false); setContextMenu(null); }} onContextMenu={(e) => { if(e.target.closest('.absolute')) return; e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, type: 'desktop' }); setIsStartOpen(false); }}>
+              
+              {widgets.map(w => <DesktopWidget key={w.id} widget={w} updateWidget={(id, d) => setWidgets(widgets.map(wi => wi.id === id ? { ...wi, ...d } : wi))} removeWidget={(id) => setWidgets(widgets.filter(wi => wi.id !== id))} zIndex={highestZIndex} onFocus={() => setHighestZIndex(p => p + 1)} />)}
+              {openWindows.map(win => <Window key={win.id} win={win} zIndex={win.zIndex} isActive={win.id === activeAppId} onClose={closeApp} onMinimize={minimizeWindow} onFocus={focusWindow} fileSystem={fileSystem} setFileSystem={setFileSystem} openApp={openApp} installedApps={installedApps} installApp={(id) => setInstalledApps([...installedApps, id])} isTabletMode={isTabletMode} t={t} lang={lang} setLang={setLang} setWallpaper={setWallpaper} setHasCompletedSetup={setHasCompletedSetup} />)}
+
+              {/* Desktop Icons */}
+              <div className="absolute top-6 left-6 flex flex-col gap-6">
+                <div onDoubleClick={() => setIsTabletMode(!isTabletMode)} className="flex flex-col items-center gap-2 p-3 rounded-2xl hover:bg-white/10 cursor-pointer w-24 group"><Tablet size={42} className={`drop-shadow-lg ${isTabletMode ? 'text-blue-400' : 'text-white'}`} /><span className="text-sm text-white drop-shadow-md font-medium text-center leading-tight">{isTabletMode ? 'Tablet On' : 'Tablet Off'}</span></div>
+                <div onDoubleClick={() => openApp(APPS.explorer)} className="flex flex-col items-center gap-2 p-3 rounded-2xl hover:bg-white/10 cursor-pointer w-24 group"><Monitor size={42} className="text-white drop-shadow-lg group-hover:scale-105 transition-transform" /><span className="text-sm text-white drop-shadow-md font-medium text-center">Этот ПК</span></div>
+                <div onDoubleClick={() => openApp(APPS.explorer)} className="flex flex-col items-center gap-2 p-3 rounded-2xl hover:bg-white/10 cursor-pointer w-24 group relative">
+                    <Trash2 size={42} className="text-white/90 drop-shadow-lg group-hover:scale-105 transition-transform" /><span className="text-sm text-white drop-shadow-md font-medium text-center">{t.trash}</span>
+                    {fileSystem.filter(f=>f.parent==='trash').length > 0 && <div className="absolute top-2 right-4 w-4 h-4 bg-red-500 rounded-full border-2 border-white"></div>}
+                </div>
+
+                {fileSystem.filter(f => f.parent === 'desktop').map(file => (
+                  <div key={file.id} onDoubleClick={(e) => { e.stopPropagation(); file.type === 'folder' ? openApp(APPS.explorer) : openApp({ id: 'notepad', titleKey: 'app_notepad', icon: FileText, color: 'text-blue-400' }, file); }} className="flex flex-col items-center gap-2 p-3 rounded-2xl hover:bg-white/10 cursor-pointer w-24 group relative">
+                    {file.type === 'folder' ? <Folder size={42} className="text-yellow-400 fill-yellow-100 drop-shadow-lg group-hover:scale-105 transition-transform" /> : <FileText size={42} className="text-blue-300 fill-blue-50 drop-shadow-lg group-hover:scale-105 transition-transform" />}
+                    <span className="text-sm text-white drop-shadow-md font-medium text-center break-words w-full line-clamp-2 leading-tight">{file.name}</span>
+                    <button onClick={(e) => { e.stopPropagation(); setFileSystem(fs => fs.map(f => f.id === file.id ? {...f, parent: 'trash'} : f)); }} className="opacity-0 group-hover:opacity-100 absolute -top-2 -right-2 p-1.5 bg-red-500 text-white rounded-full shadow-lg"><X size={14} /></button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Context Menu */}
+              {contextMenu && (
+                <div className="absolute liquid-glass rounded-2xl py-3 w-64 z-[99999] shadow-2xl border border-white/30" style={{ top: contextMenu.y, left: contextMenu.x }} onClick={e => e.stopPropagation()}>
+                  {contextMenu.type === 'desktop' && (
+                    <>
+                      <button onClick={() => { setFileSystem([...fileSystem, { id: Date.now().toString(), name: t.createFolder, type: 'folder', parent: 'desktop' }]); setContextMenu(null); }} className="w-full text-left px-5 py-2.5 hover:bg-white/20 text-sm font-medium flex items-center gap-3"><FolderPlus size={18} className="text-yellow-400"/> {t.createFolder}</button>
+                      <button onClick={() => { setFileSystem([...fileSystem, { id: Date.now().toString(), name: t.createFile, type: 'text', content: '', parent: 'desktop' }]); setContextMenu(null); }} className="w-full text-left px-5 py-2.5 hover:bg-white/20 text-sm font-medium flex items-center gap-3"><FilePlus size={18} className="text-blue-400"/> {t.createFile}</button>
+                      <hr className="my-2 border-white/20"/>
+                      <button onClick={() => { setWidgets([...widgets, { id: Date.now().toString(), url: '', x: contextMenu.x, y: contextMenu.y }]); setContextMenu(null); }} className="w-full text-left px-5 py-2.5 hover:bg-white/20 text-sm font-medium flex items-center gap-3"><AppWindow size={18} className="text-purple-400"/> Web Виджет</button>
+                    </>
+                  )}
+                  {contextMenu.type === 'app' && (
+                    <button onClick={() => { pinnedAppIds.includes(contextMenu.targetId) ? setPinnedAppIds(pinnedAppIds.filter(id => id !== contextMenu.targetId)) : setPinnedAppIds([...pinnedAppIds, contextMenu.targetId]); setContextMenu(null); }} className="w-full text-left px-5 py-2.5 hover:bg-white/20 text-sm font-medium flex items-center gap-3">
+                      {pinnedAppIds.includes(contextMenu.targetId) ? <><PinOff size={18} className="text-gray-400"/> Открепить</> : <><Pin size={18} className="text-blue-400"/> Закрепить</>}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Start Menu */}
+              <div className={`absolute ${isTabletMode ? 'top-0 left-0 w-full h-[calc(100vh-5rem)] rounded-none' : 'bottom-24 left-1/2 -translate-x-1/2 w-[650px] h-[700px] rounded-[2.5rem]'} liquid-glass p-8 transition-all duration-400 cubic-bezier(0.16, 1, 0.3, 1) ${isStartOpen ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-10 pointer-events-none'}`} onClick={e => e.stopPropagation()} style={{ zIndex: 9999 }}>
+                <div className="relative mb-8">
+                  <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-800 dark:text-white opacity-70" size={20} />
+                  <input type="text" value={searchInput} onChange={e=>setSearchInput(e.target.value)} placeholder={t.searchApp} className="w-full bg-white/40 dark:bg-black/40 border border-white/30 dark:border-gray-700 rounded-full py-4 pl-14 pr-6 outline-none text-lg text-gray-900 dark:text-white shadow-inner placeholder-gray-600 dark:placeholder-gray-400 focus:bg-white/60 dark:focus:bg-black/60 transition-colors" />
+                </div>
+                <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar" style={{maxHeight: isTabletMode ? 'calc(100vh - 12rem)' : '520px'}}>
+                  {searchInput ? (
+                     <div className="grid grid-cols-4 gap-6">
+                       {searchResults.map((item, i) => (
+                         <button key={i} onClick={() => { if(item.isFile) openApp({ id: 'notepad', titleKey: 'app_notepad', icon: FileText, color: 'text-blue-500' }, item); else openApp(item); }} className="flex flex-col items-center gap-3 p-4 hover:bg-white/20 rounded-2xl transition-colors">
+                            {item.isFile ? <FileText size={40} className="text-blue-500" /> : <item.icon size={40} className={item.color} />}
+                            <span className="text-sm font-semibold text-center truncate w-full">{item.isFile ? item.name : t[item.titleKey]}</span>
+                         </button>
+                       ))}
+                     </div>
+                  ) : (
+                    <>
+                      <div className="flex justify-between items-center mb-6 px-2">
+                        <h3 className="text-lg font-bold">{t.pinned}</h3>
+                        <button className="text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline">{t.allApps}</button>
+                      </div>
+                      <div className="grid grid-cols-4 sm:grid-cols-6 gap-6 mb-8">
+                        {allAvailableApps.filter(a => pinnedAppIds.includes(a.id)).map(app => (
+                          <button key={app.id} onClick={() => openApp(app)} onContextMenu={(e) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, type: 'app', targetId: app.id }); }} className="flex flex-col items-center gap-3 p-3 hover:bg-white/20 rounded-2xl group relative transition-colors">
+                            <div className="w-16 h-16 bg-white/50 dark:bg-black/30 rounded-2xl flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow">
+                              <app.icon size={32} className={app.color} />
+                            </div>
+                            <span className="text-xs font-semibold text-center truncate w-full">{t[app.titleKey] || app.titleKey}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex justify-between items-center mb-6 px-2">
+                        <h3 className="text-lg font-bold">{t.recommended}</h3>
+                        <button className="text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline">{t.more}</button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="flex items-center gap-4 p-4 bg-white/30 dark:bg-black/20 rounded-2xl hover:bg-white/50 cursor-pointer transition-colors border border-white/20">
+                          <FileText size={24} className="text-blue-500" />
+                          <div><p className="font-bold">Project_Alpha.docx</p><p className="text-xs opacity-70">15 min ago</p></div>
+                        </div>
+                        <div className="flex items-center gap-4 p-4 bg-white/30 dark:bg-black/20 rounded-2xl hover:bg-white/50 cursor-pointer transition-colors border border-white/20">
+                          <Folder size={24} className="text-yellow-500" />
+                          <div><p className="font-bold">Design Assets</p><p className="text-xs opacity-70">Frequent</p></div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+                
+                {/* User Profile in Start */}
+                <div className="absolute bottom-0 left-0 w-full p-6 border-t border-white/20 bg-white/10 dark:bg-black/10 flex justify-between items-center rounded-b-[2.5rem]">
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 bg-gradient-to-tr from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold shadow-md">{username.charAt(0).toUpperCase()}</div>
+                    <span className="font-bold text-lg">{username}</span>
+                  </div>
+                  <button className="p-3 hover:bg-white/20 rounded-xl transition-colors"><Power size={20} className="text-red-500" /></button>
+                </div>
+              </div>
+
+              {/* Action Center */}
+              <div className={`absolute right-6 bottom-24 w-96 liquid-glass rounded-[2.5rem] p-8 transition-all duration-300 origin-bottom-right ${isActionCenterOpen ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-95 pointer-events-none'}`} onClick={e => e.stopPropagation()} style={{ zIndex: 10000 }}>
+                <h3 className="font-bold text-2xl mb-6">Quick Settings</h3>
+                <div className="space-y-8">
+                  <div>
+                    <div className="flex justify-between font-medium mb-3"><span><Sun size={18} className="inline mr-2"/>Brightness</span><span>{brightness}%</span></div>
+                    <input type="range" min="30" max="100" value={brightness} onChange={e=>setBrightness(e.target.value)} className="w-full accent-blue-500 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer" />
+                  </div>
+                  <div>
+                    <div className="flex justify-between font-medium mb-3"><span><Volume2 size={18} className="inline mr-2"/>Volume</span><span>75%</span></div>
+                    <input type="range" min="0" max="100" defaultValue="75" className="w-full accent-blue-500 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer" />
+                  </div>
+                  <hr className="border-white/20" />
+                  <div>
+                    <h4 className="font-bold text-lg mb-4 flex items-center gap-2"><Bell size={20}/> Notifications</h4>
+                    <div className="bg-white/20 dark:bg-black/20 p-4 rounded-2xl border border-white/20 shadow-sm">
+                      <strong className="block mb-1 text-blue-600 dark:text-blue-400">Welcome to RusWin 12!</strong><span className="text-sm opacity-90 leading-relaxed">Enjoy the new Liquid Glass design, Snap Layouts, and smart widgets!</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Taskbar */}
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 h-[72px] liquid-glass rounded-[2.5rem] flex items-center px-4 gap-3 shadow-2xl border border-white/40" style={{ zIndex: 10000 }}>
+                <button onClick={(e) => { e.stopPropagation(); setIsStartOpen(!isStartOpen); setIsActionCenterOpen(false); }} className={`p-3 rounded-2xl transition-all duration-300 ${isStartOpen ? 'bg-white/40 shadow-inner scale-95' : 'hover:bg-white/30 hover:scale-105'}`}>
+                  <RusWinLogo size={28} />
+                </button>
+                <div className="w-px h-8 bg-white/30 mx-2"></div>
+                
+                {/* Taskbar Apps (Pinned + Open) */}
+                {[...new Set([...pinnedAppIds, ...openWindows.map(w=>w.app.id)])].map(id => allAvailableApps.find(a=>a.id===id)).filter(Boolean).map(app => {
+                  const isOpen = openWindows.some(w => w.app.id === app.id);
+                  const winsOfApp = openWindows.filter(w => w.app.id === app.id);
+                  const isActiveApp = winsOfApp.some(w => w.id === activeAppId && !w.isMinimized);
+                  
+                  return (
+                    <button key={app.id} onClick={(e) => { e.stopPropagation(); if(isOpen) toggleWindowVisibility(app.id); else openApp(app); }} onContextMenu={(e) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, type: 'app', targetId: app.id }); }} className={`relative p-3 rounded-2xl transition-all duration-200 ${isActiveApp ? 'bg-white/40 shadow-inner' : 'hover:bg-white/30 hover:-translate-y-1'}`}>
+                      <app.icon size={26} className={app.color} />
+                      {isOpen && <div className={`absolute bottom-0 left-1/2 -translate-x-1/2 h-1.5 rounded-full transition-all duration-300 ${isActiveApp ? 'bg-blue-600 w-5' : 'bg-gray-400 w-2'}`} />}
+                    </button>
+                  );
+                })}
+                
+                <div className="flex-1 min-w-[30px]"></div>
+                
+                {/* System Tray */}
+                <div onClick={(e) => { e.stopPropagation(); setIsActionCenterOpen(!isActionCenterOpen); setIsStartOpen(false); }} className="flex items-center hover:bg-white/30 rounded-2xl px-4 py-2 cursor-pointer transition-colors border border-transparent hover:border-white/20">
+                  <ChevronUp size={18} className="mr-3 opacity-70" />
+                  <Wifi size={18} className="mx-2" />
+                  <BatteryMedium size={18} className="mx-2" />
+                  <div className="flex flex-col items-end ml-4 text-xs font-bold tracking-wide">
+                    <span>{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span>{time.toLocaleDateString(lang, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<RusWinConcept />);
+    </script>
+</body>
+</html>
